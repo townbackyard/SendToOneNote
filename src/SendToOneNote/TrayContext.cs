@@ -73,7 +73,11 @@ public sealed class TrayContext : IDisposable
 
         _watcher = new DropFolderWatcher(settings.DropFolder!);
         _watcher.EmlReady += p => _ = _pipeline.HandleEmlAsync(p);
-        _watcher.NonEmlIgnored += p => _log.Info($"Ignored non-eml: {p}");
+        _watcher.NonEmlIgnored += p =>
+        {
+            _log.Info($"Ignored non-eml: {p}");
+            if (IgnoredFileNotice.For(p) is { } notice) Notify("SendToOneNote — not saved", notice, null);
+        };
         _watcher.WatchError += msg => { _log.Error(msg); Notify("SendToOneNote — problem", msg, null); };
         _watcher.Start();
 

@@ -21,7 +21,7 @@ SendToOneNote/
 │   │   ├── Auth/                 # ITokenProvider, MsalTokenProvider (WAM broker)
 │   │   ├── Picker/               # SectionPickerViewModel (UI-free)
 │   │   ├── Storage/              # AppSettings, JsonFileStore (settings + tree cache)
-│   │   └── Watch/                # DropFolderWatcher, FileReadiness
+│   │   └── Watch/                # DropFolderWatcher, FileReadiness, IgnoredFileNotice
 │   └── SendToOneNote/            # WPF tray app (H.NotifyIcon.Wpf)
 │       ├── PickerWindow.xaml     # Classic-style section picker
 │       ├── FirstRunWindow.xaml   # Sign-in + folder choice + startup shortcut

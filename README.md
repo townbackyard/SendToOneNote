@@ -77,6 +77,8 @@ Remote images are downloaded and embedded so pages outlive expiring links.
   help). The file holds nothing of the email, so SendToOneNote can't recover
   it — use "… → Save as" for those messages, or drag from another mail app
   such as Thunderbird.
+- When using Outlook's "Save as", save as EML (.eml). SendToOneNote can't
+  read .msg files; it shows a notice and leaves the .msg in the drop folder.
 - Failed saves land in the drop folder's Failed subfolder, each with a
   matching .error.txt explaining what went wrong; full logs in
   %APPDATA%\SendToOneNote\logs.

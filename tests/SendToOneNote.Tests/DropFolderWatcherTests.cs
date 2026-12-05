@@ -88,6 +88,74 @@ public class DropFolderWatcherTests : IDisposable
         Assert.False(emlReadyFired);
     }
 
+    // New Outlook's "Save as" (seen 2026-11/12): the save dialog creates and deletes a test file
+    // under the final name, then an empty placeholder appears, then the real content is written
+    // to "<name>.crswap" and swapped in over the placeholder. None of that is an error.
+
+    [Fact]
+    public async Task FileThatVanishesIsNotAnError()
+    {
+        using var w = new DropFolderWatcher(_dir);
+        string? error = null;
+        var emlReadyFired = false;
+        w.WatchError += msg => error = msg;
+        w.EmlReady += _ => emlReadyFired = true;
+        w.Start();
+
+        var path = Path.Combine(_dir, "testfile.eml");
+        File.Create(path).Dispose();
+        File.Delete(path);
+        await Task.Delay(1500);
+
+        Assert.Null(error);
+        Assert.False(emlReadyFired);
+    }
+
+    [Fact]
+    public async Task EmptyPlaceholderThenSwapRaisesEmlReadyOnceWithTheContent()
+    {
+        using var w = new DropFolderWatcher(_dir);
+        var lengths = new List<long>();
+        string? error = null;
+        var signal = new TaskCompletionSource();
+        w.EmlReady += p => { lock (lengths) lengths.Add(new FileInfo(p).Length); signal.TrySetResult(); };
+        w.WatchError += msg => error = msg;
+        w.Start();
+
+        var path = Path.Combine(_dir, "saved.eml");
+        File.Create(path).Dispose();                       // empty placeholder
+        await Task.Delay(700);
+        var swap = path + ".crswap";
+        await File.WriteAllTextAsync(swap, "From: a@b.c\r\n\r\nhi");
+        File.Move(swap, path, overwrite: true);            // real content swapped in
+        await Task.WhenAny(signal.Task, Task.Delay(5000));
+        await Task.Delay(700); // absorb any duplicate events
+
+        Assert.Null(error);
+        var length = Assert.Single(lengths);
+        Assert.True(length > 0, "EmlReady fired for the empty placeholder");
+    }
+
+    [Fact]
+    public async Task FileThatStaysEmptyRaisesWatchErrorSayingSo()
+    {
+        using var w = new DropFolderWatcher(_dir, TimeSpan.FromSeconds(1));
+        string? error = null;
+        var emlReadyFired = false;
+        var signal = new TaskCompletionSource();
+        w.WatchError += msg => { error = msg; signal.TrySetResult(); };
+        w.EmlReady += _ => emlReadyFired = true;
+        w.Start();
+
+        File.Create(Path.Combine(_dir, "hollow.eml")).Dispose();
+        await Task.WhenAny(signal.Task, Task.Delay(10_000));
+
+        Assert.NotNull(error);
+        Assert.Contains("hollow.eml", error);
+        Assert.Contains("empty", error);
+        Assert.False(emlReadyFired);
+    }
+
     [Fact]
     public async Task ThrowingSubscriberRaisesWatchErrorAndDoesNotCrash()
     {

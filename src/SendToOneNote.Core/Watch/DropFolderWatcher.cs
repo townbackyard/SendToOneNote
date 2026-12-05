@@ -39,11 +39,23 @@ public sealed class DropFolderWatcher : IDisposable
         {
             try
             {
-                if (await FileReadiness.WaitUntilUnlockedAsync(path, _readinessTimeout))
-                    EmlReady?.Invoke(path);
-                else
-                    WatchError?.Invoke(
-                        $"Timed out waiting for {Path.GetFileName(path)} to finish copying — it was left in the drop folder.");
+                switch (await FileReadiness.WaitUntilReadyAsync(path, _readinessTimeout))
+                {
+                    case FileReadyResult.Ready:
+                        EmlReady?.Invoke(path);
+                        break;
+                    case FileReadyResult.Vanished:
+                        // A save dialog's test file, or a file another event already handled.
+                        break;
+                    case FileReadyResult.StillEmpty:
+                        WatchError?.Invoke(
+                            $"{Path.GetFileName(path)} is empty (0 bytes) — the email was never written to it. It was left in the drop folder.");
+                        break;
+                    default:
+                        WatchError?.Invoke(
+                            $"Timed out waiting for {Path.GetFileName(path)} to finish copying — it was left in the drop folder.");
+                        break;
+                }
             }
             catch (Exception ex) { WatchError?.Invoke($"{path}: {ex.Message}"); }
             finally { _inFlight.TryRemove(path, out _); }
